@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FlowTrack — Monthly Money Flow Dashboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- D3.js for Charts -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <!-- SheetJS for Excel (.xlsx) Import & Export -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
+    <!-- Top Sticky Navigation Header -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <!-- Brand Identity -->
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold tracking-tight text-slate-900">FlowTrack</h1>
+                        <p class="text-xs text-slate-500 font-medium">Monthly Money Flow Management System (Excel Logs)</p>
+                    </div>
+                </div>
+
+                <!-- Header Controls: Month, Currency, Excel Import/Export, Reset & Add Entry -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <select id="monthSelector" aria-label="Select Pay Cycle" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="2026-01">Jan Cycle (24 Dec 2025 - 23 Jan 2026)</option>
+                        <option value="2026-02">Feb Cycle (24 Jan - 23 Feb 2026)</option>
+                        <option value="2026-03">Mar Cycle (24 Feb - 23 Mar 2026)</option>
+                        <option value="2026-04">Apr Cycle (24 Mar - 23 Apr 2026)</option>
+                        <option value="2026-05">May Cycle (24 Apr - 23 May 2026)</option>
+                        <option value="2026-06">Jun Cycle (24 May - 23 Jun 2026)</option>
+                        <option value="2026-07">Jul Cycle (24 Jun - 23 Jul 2026)</option>
+                        <option value="2026-08">Aug Cycle (24 Jul - 23 Aug 2026)</option>
+                        <option value="2026-09">Sep Cycle (24 Aug - 23 Sep 2026)</option>
+                        <option value="2026-10">Oct Cycle (24 Sep - 23 Oct 2026)</option>
+                        <option value="2026-11">Nov Cycle (24 Oct - 23 Nov 2026)</option>
+                        <option value="2026-12" selected>Dec Cycle (24 Nov - 23 Dec 2026)</option>
+                    </select>
+
+                    <select id="currencySelector" aria-label="Currency" class="px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="RM" selected>RM</option>
+                        <option value="$">$</option>
+                        <option value="SGD">SGD</option>
+                        <option value="IDR">IDR</option>
+                    </select>
+
+                    <label for="excelUpload" class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+                        <span>📥 Import .xlsx</span>
+                        <input type="file" id="excelUpload" accept=".xlsx,.xls,.csv" class="hidden" />
+                    </label>
+
+                    <button type="button" id="exportExcelBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-700 transition">
+                        <span>📤 Export .xlsx</span>
+                    </button>
+
+                    <button type="button" id="clearAllBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 transition">
+                        <span>🗑️ Reset</span>
+                    </button>
+
+                    <button type="button" id="openModalBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white shadow-sm transition">
+                        <span>+ Full Entry</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+            
+            <!-- FAST LOG BAR: Select Log Sheet & Enter Immediately -->
+            <section class="bg-white rounded-3xl p-5 sm:p-6 border-2 border-emerald-500/30 shadow-lg shadow-emerald-500/5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-sm">⚡</span>
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">Quick Entry by Excel Sheet</h2>
+                            <p class="text-xs text-slate-500">Choose a Log section (Fixed, Variable, Car, Saving, or Income), pick a category & click Add.</p>
+                        </div>
+                    </div>
+                    <!-- One-Tap Quick Preset Chips -->
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] font-medium text-slate-400 mr-1">Quick Fill:</span>
+                        <button type="button" onclick="applyQuickPreset('LOG - CAR', 'Fuel', 'Car Fuel')" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 transition">⛽ Fuel</button>
+                        <button type="button" onclick="applyQuickPreset('LOG - VARIABLE', 'Groceries', 'Groceries')" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 transition">🛒 Groceries</button>
+                        <button type="button" onclick="applyQuickPreset('LOG - FIXED', 'Phone Bill', 'Phone Bill')" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">📱 Phone Bill</button>
+                        <button type="button" onclick="applyQuickPreset('LOG - SAVING', 'Emergency Saving', 'Emergency Fund Top-up')" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 transition">🏦 Saving</button>
+                        <button type="button" onclick="applyQuickPreset('INCOME', 'Salary', 'Monthly Salary')" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition">💰 Salary</button>
+                    </div>
+                </div>
+
+                <form id="quickEntryForm" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    <!-- Log Group (Excel Sheet) -->
+                    <div class="sm:col-span-3">
+                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">1. Log Section</label>
+                        <select id="quickLogGroup" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-bold bg-slate-50 text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="LOG - FIXED">LOG - FIXED</option>
+                            <option value="LOG - VARIABLE" selected>LOG - VARIABLE</option>
+                            <option value="LOG - CAR">LOG - CAR</option>
+                            <option value="LOG - SAVING">LOG - SAVING</option>
+                            <option value="INCOME">+ INCOME (Salary / Inflow)</option>
+                        </select>
+                    </div>
+
+                    <!-- Sub-Category (Follows Selected Log) -->
+                    <div class="sm:col-span-2">
+                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">2. Category</label>
+                        <select id="quickCategory" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="Shopping">Shopping</option>
+                            <option value="Health Care">Health Care</option>
+                            <option value="Groceries">Groceries</option>
+                            <option value="Household">Household</option>
+                        </select>
+                    </div>
+
+                    <!-- Note / Description -->
+                    <div class="sm:col-span-3">
+                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">3. Notes / Item</label>
+                        <input type="text" id="quickTitle" required placeholder="e.g. Petronas, Groceries, Rent..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+
+                    <!-- Amount -->
+                    <div class="sm:col-span-2">
+                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">4. Amount (<span id="quickCurrencyLabel">RM</span>)</label>
+                        <input type="number" id="quickAmount" step="0.01" min="0.01" required placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+
+                    <!-- Date & Submit -->
+                    <div class="sm:col-span-2 flex gap-2">
+                        <div class="flex-1 min-w-0">
+                            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Date</label>
+                            <input type="date" id="quickDate" required class="w-full px-2.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div class="self-end">
+                            <button type="submit" class="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition active:scale-[0.98]">
+                                Add
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+
+            <!-- ACCUMULATED LOG SUMMARY CARDS -->
+            <section class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Accumulated Summary by Log</h3>
+                        <p class="text-xs text-slate-500">Click any card below to filter the ledger to that specific log section</p>
+                    </div>
+                    <span id="heroMonthBadge" class="px-3 py-1 rounded-full bg-slate-900 text-white text-xs font-semibold">Cycle: 24 Nov – 23 Dec 2026</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <!-- Card 1: LOG - FIXED -->
+                    <button type="button" onclick="selectLogTab('LOG - FIXED')" class="text-left bg-white rounded-2xl p-4 border border-slate-200/80 hover:border-slate-900 shadow-sm transition group">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-700">LOG - FIXED</span>
+                            <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center text-xs font-bold">📌</span>
+                        </div>
+                        <div id="sumLogFixed" class="text-xl font-bold text-slate-900">RM 0.00</div>
+                        <p class="text-[11px] text-slate-400 mt-1 truncate">Phone, Toll, Parent, Rent, Car Loan</p>
+                    </button>
+
+                    <!-- Card 2: LOG - VARIABLE -->
+                    <button type="button" onclick="selectLogTab('LOG - VARIABLE')" class="text-left bg-white rounded-2xl p-4 border border-slate-200/80 hover:border-amber-500 shadow-sm transition group">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-amber-700">LOG - VARIABLE</span>
+                            <span class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-xs font-bold">🛒</span>
+                        </div>
+                        <div id="sumLogVariable" class="text-xl font-bold text-slate-900">RM 0.00</div>
+                        <p class="text-[11px] text-slate-400 mt-1 truncate">Shopping, Health, Groceries, Household</p>
+                    </button>
+
+                    <!-- Card 3: LOG - CAR -->
+                    <button type="button" onclick="selectLogTab('LOG - CAR')" class="text-left bg-white rounded-2xl p-4 border border-slate-200/80 hover:border-blue-500 shadow-sm transition group">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-blue-700">LOG - CAR</span>
+                            <span class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-xs font-bold">🚗</span>
+                        </div>
+                        <div id="sumLogCar" class="text-xl font-bold text-slate-900">RM 0.00</div>
+                        <p class="text-[11px] text-slate-400 mt-1 truncate">Fuel, Wash, Polish</p>
+                    </button>
+
+                    <!-- Card 4: LOG - SAVING -->
+                    <button type="button" onclick="selectLogTab('LOG - SAVING')" class="text-left bg-white rounded-2xl p-4 border border-slate-200/80 hover:border-purple-500 shadow-sm transition group">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-purple-700">LOG - SAVING</span>
+                            <span class="w-7 h-7 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center text-xs font-bold">🏦</span>
+                        </div>
+                        <div id="sumLogSaving" class="text-xl font-bold text-purple-700">RM 0.00</div>
+                        <p class="text-[11px] text-slate-400 mt-1 truncate">Emergency, Invest, Wedding Fund</p>
+                    </button>
+
+                    <!-- Card 5: NET CASH FLOW -->
+                    <div class="bg-slate-900 rounded-2xl p-4 text-white shadow-md flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">NET CASH FLOW</span>
+                            <span class="text-[11px] text-slate-400">In - Out</span>
+                        </div>
+                        <div id="kpiNetFlow" class="text-xl font-bold text-white">RM 0.00</div>
+                        <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+                            <span>Inflow: <strong id="kpiIncome" class="text-emerald-400">RM 0</strong></span>
+                            <span>Outflow: <strong id="kpiExpense" class="text-rose-400">RM 0</strong></span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEPARATED EXCEL LOG TABLES & ITEM BREAKDOWN -->
+            <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Left 7 Cols: Separated Log Sheet Tabs & Table -->
+                <div class="lg:col-span-7 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm flex flex-col">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900" id="activeLogTitle">All Log Records</h3>
+                            <p class="text-xs text-slate-500" id="activeLogSubtitle">Separated view matching each Excel sheet</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[11px] uppercase font-semibold text-slate-400 block">Section Subtotal</span>
+                            <span id="activeLogTotalBadge" class="text-lg font-bold text-slate-900">RM 0.00</span>
+                        </div>
+                    </div>
+
+                    <!-- Separated Excel Sheet Tabs -->
+                    <div class="flex flex-wrap gap-1.5 bg-slate-100 p-1.5 rounded-xl mb-5">
+                        <button data-logtab="ALL" class="log-tab-btn active px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition">All</button>
+                        <button data-logtab="LOG - FIXED" class="log-tab-btn px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition">LOG - FIXED</button>
+                        <button data-logtab="LOG - VARIABLE" class="log-tab-btn px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition">LOG - VARIABLE</button>
+                        <button data-logtab="LOG - CAR" class="log-tab-btn px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition">LOG - CAR</button>
+                        <button data-logtab="LOG - SAVING" class="log-tab-btn px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition">LOG - SAVING</button>
+                        <button data-logtab="INCOME" class="log-tab-btn px-3 py-1.5 text-xs font-medium rounded-lg text-emerald-700 hover:text-emerald-900 transition">INCOME</button>
+                    </div>
+
+                    <!-- Responsive Table -->
+                    <div class="overflow-x-auto -mx-6 px-6">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                    <th class="pb-3">Date</th>
+                                    <th class="pb-3">Log Section</th>
+                                    <th class="pb-3">Category</th>
+                                    <th class="pb-3">Notes</th>
+                                    <th class="pb-3 text-right">Amount</th>
+                                    <th class="pb-3 text-right w-8"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="transactionTableBody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Populated dynamically via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Right 5 Cols: Accumulated Breakdown Per Sub-Category -->
+                <div class="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-5">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Accumulated Breakdown per Item</h3>
+                        <p class="text-xs text-slate-500">Total amount spent or allocated per sub-category in your Excel logs</p>
+                    </div>
+
+                    <div id="groupedLogSummaryContainer" class="space-y-4 max-h-[520px] overflow-y-auto pr-1">
+                        <!-- Populated dynamically with LOG - FIXED, LOG - VARIABLE, LOG - CAR, LOG - SAVING subtotals -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- SAVINGS & INVESTMENT GOALS (EMERGENCY FUND, WEDDING FUND, INVESTMENT) -->
+            <section class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">🎯 Savings & Investment Targets (LOG - SAVING)</h3>
+                        <p class="text-xs text-slate-500">Set target amounts for Emergency Fund, Wedding Fund & Investment — calculated automatically from your saving logs</p>
+                    </div>
+                    <span class="text-[11px] font-semibold px-3 py-1 rounded-full bg-purple-50 text-purple-700">Cumulative Total</span>
+                </div>
+
+                <div id="savingTargetsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Populated dynamically via JS -->
+                </div>
+            </section>
+
+            <!-- Visual Money Flow Analytics Grid -->
+            <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Left 7 Cols: Weekly Cash Flow Bar Chart -->
+                <div class="lg:col-span-7 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">Weekly Money Flow (24th Pay Cycle)</h3>
+                            <p id="weeklyCycleSubtitle" class="text-xs text-slate-500">Inflow vs. outflow comparison starting from the 24th of the previous month to the 23rd</p>
+                        </div>
+                        <div class="flex items-center gap-4 text-xs font-medium">
+                            <span class="flex items-center gap-1.5 text-slate-600">
+                                <span class="w-3 h-3 rounded-sm bg-emerald-500 inline-block"></span> Income
+                            </span>
+                            <span class="flex items-center gap-1.5 text-slate-600">
+                                <span class="w-3 h-3 rounded-sm bg-rose-500 inline-block"></span> Outflow (Logs)
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <!-- D3 Responsive Bar Chart Container -->
+                    <div id="weeklyFlowChart" class="w-full h-64"></div>
+                </div>
+
+                <!-- Right 5 Cols: Log Group Distribution Donut -->
+                <div class="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                    <div class="mb-4">
+                        <h3 class="text-base font-bold text-slate-900">Spending Share by Log</h3>
+                        <p class="text-xs text-slate-500">Allocation across Fixed, Variable, Car & Saving</p>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-6 my-auto">
+                        <!-- D3 Donut Chart -->
+                        <div id="categoryDonutChart" class="w-44 h-44 flex-shrink-0 relative flex items-center justify-center"></div>
+                        
+                        <!-- Dynamic Category Legend -->
+                        <div id="categoryLegend" class="w-full space-y-2.5 text-sm"></div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Footer -->
+        <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center text-xs text-slate-400">
+            <p>FlowTrack Money Management System &bull; Structured by LOG - FIXED, VARIABLE, CAR & SAVING &bull; Supports Excel (.xlsx) Import & Export</p>
+        </footer>
+
+        <!-- Modal: Detailed Entry -->
+        <div id="transactionModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+            <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 transform transition-all">
+                <div class="flex items-center justify-between mb-5">
+                    <h3 class="text-lg font-bold text-slate-900">Add Detailed Entry</h3>
+                    <button id="closeModalBtn" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <form id="transactionForm" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Log Section (Sheet)</label>
+                        <select id="txLogGroup" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="LOG - FIXED">LOG - FIXED</option>
+                            <option value="LOG - VARIABLE">LOG - VARIABLE</option>
+                            <option value="LOG - CAR">LOG - CAR</option>
+                            <option value="LOG - SAVING">LOG - SAVING</option>
+                            <option value="INCOME">INCOME (Salary / Inflow)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Category in Log</label>
+                        <select id="txCategory" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Notes / Description</label>
+                        <input type="text" id="txTitle" required placeholder="e.g. Phone bill, Shell fuel..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Amount</label>
+                            <input type="number" id="txAmount" step="0.01" min="0.01" required placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Date</label>
+                            <input type="date" id="txDate" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                    </div>
+
+                    <div class="pt-2 flex justify-end gap-2">
+                        <button type="button" id="cancelModalBtn" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Cancel</button>
+                        <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition">Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Toast Notification Banner (Replaces alert()) -->
+        <div id="toastBanner" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-2xl shadow-lg flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="toastMessage">Entry added successfully</span>
+        </div>
+
+        <!-- Modal: Confirm Reset All Data (Replaces confirm()) -->
+        <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+            <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100">
+                <h3 class="text-lg font-bold text-slate-900 mb-2">Clear All Records?</h3>
+                <p class="text-xs text-slate-500 mb-5">All existing entries will be cleared so you can start entering your actual figures from scratch.</p>
+                <div class="flex justify-end gap-2">
+                    <button type="button" id="cancelResetBtn" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+                    <button type="button" id="confirmResetBtn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white">Yes, Clear All</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Application Logic -->
+        <script>
+            // --- 1. STRUKTUR LOG MENGIKUT EXCEL ANDA ---
+            const LOG_STRUCTURE = {
+                'LOG - FIXED': {
+                    color: '#0f172a',
+                    badgeBg: 'bg-slate-100 text-slate-800',
+                    type: 'expense',
+                    categories: ['Phone Bill', 'Toll Bill', 'Parent', 'Room Rent', 'Car Loan']
+                },
+                'LOG - VARIABLE': {
+                    color: '#f59e0b',
+                    badgeBg: 'bg-amber-50 text-amber-800',
+                    type: 'expense',
+                    categories: ['Shopping', 'Health Care', 'Groceries', 'Household']
+                },
+                'LOG - CAR': {
+                    color: '#3b82f6',
+                    badgeBg: 'bg-blue-50 text-blue-800',
+                    type: 'expense',
+                    categories: ['Fuel', 'Wash', 'Polish']
+                },
+                'LOG - SAVING': {
+                    color: '#8b5cf6',
+                    badgeBg: 'bg-purple-50 text-purple-800',
+                    type: 'expense',
+                    categories: ['Emergency Saving', 'Invest', 'Wedding Fund']
+                },
+                'INCOME': {
+                    color: '#10b981',
+                    badgeBg: 'bg-emerald-50 text-emerald-800',
+                    type: 'income',
+                    categories: ['Salary', 'Bonus / Side Income', 'Other Income']
+                }
+            };
+
+            const DEFAULT_DATA = {
+                currency: 'RM',
+                selectedMonth: '2026-12',
+                activeLogTab: 'ALL',
+                savingTargets: {
+                    'Emergency Saving': 10000,
+                    'Wedding Fund': 30000,
+                    'Invest': 20000
+                },
+                transactions: []
+            };
+
+            // Load from localStorage (v3 separated logs)
+            let appState = JSON.parse(localStorage.getItem('flowTrackState_v3')) || JSON.parse(JSON.stringify(DEFAULT_DATA));
+            if (!appState.savingTargets) {
+                appState.savingTargets = { ...DEFAULT_DATA.savingTargets };
+            }
+
+            // Persist current application state safely to localStorage
+            function saveState() {
+                try {
+                    localStorage.setItem('flowTrackState_v3', JSON.stringify(appState));
+                } catch (err) {
+                    console.error('Failed to save state to localStorage:', err);
+                    showToast('Failed to save data to browser storage.');
+                }
+            }
+
+            // --- 2. FORMATTING & HELPERS ---
+            function formatMoney(amount) {
+                const sym = appState.currency;
+                const formatted = Math.abs(amount).toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+                return `${amount < 0 ? '-' : ''}${sym} ${formatted}`;
+            }
+
+            function showToast(msg) {
+                const toast = document.getElementById('toastBanner');
+                document.getElementById('toastMessage').textContent = msg;
+                toast.classList.remove('translate-y-20', 'opacity-0');
+                setTimeout(() => {
+                    toast.classList.add('translate-y-20', 'opacity-0');
+                }, 3200);
+            }
+
+            function getMonthLabel(ym) {
+                const [year, month] = ym.split('-').map(Number);
+                const endDate = new Date(year, month - 1, 23);
+                const startDate = new Date(year, month - 2, 24);
+                const startStr = startDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+                const endStr = endDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+                return `${startStr} – ${endStr}`;
+            }
+
+            // Kira kitaran gaji berdasarkan tarikh (24hb bulan lepas hingga 23hb bulan semasa)
+            function getPayCycleKey(dateStr) {
+                if (!dateStr) return appState.selectedMonth;
+                const [y, m, d] = dateStr.split('-').map(Number);
+                if (!y || !m || !d) return appState.selectedMonth;
+                if (d >= 24) {
+                    const nextMonthDate = new Date(y, m, 1);
+                    const ny = nextMonthDate.getFullYear();
+                    const nm = String(nextMonthDate.getMonth() + 1).padStart(2, '0');
+                    return `${ny}-${nm}`;
+                }
+                return `${y}-${String(m).padStart(2, '0')}`;
+            }
+
+            function populateCategoryDropdown(logGroupSelectId, categorySelectId) {
+                const logSelect = document.getElementById(logGroupSelectId);
+                const catSelect = document.getElementById(categorySelectId);
+                if (!logSelect || !catSelect) return;
+                const logGroup = logSelect.value;
+                const cats = LOG_STRUCTURE[logGroup]?.categories || [];
+                catSelect.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+            }
+
+            // Populate dropdowns immediately on script execution
+            populateCategoryDropdown('quickLogGroup', 'quickCategory');
+            populateCategoryDropdown('txLogGroup', 'txCategory');
+
+            // --- 3. CORE RENDERING PIPELINE ---
+            function renderDashboard() {
+                const cycleKey = appState.selectedMonth;
+                // Tapis transaksi berdasarkan kitaran 24hb -> 23hb
+                const monthTxs = appState.transactions.filter(t => getPayCycleKey(t.date) === cycleKey);
+
+                document.getElementById('heroMonthBadge').textContent = `Cycle: ${getMonthLabel(cycleKey)}`;
+                document.getElementById('quickCurrencyLabel').textContent = appState.currency;
+
+                // Tetapkan tarikh lalai dalam kitaran gaji semasa jika belum dipilih
+                const quickDateEl = document.getElementById('quickDate');
+                if (quickDateEl && (!quickDateEl.value || getPayCycleKey(quickDateEl.value) !== cycleKey)) {
+                    const today = new Date().toISOString().split('T')[0];
+                    if (getPayCycleKey(today) === cycleKey) {
+                        quickDateEl.value = today;
+                    } else {
+                        const [cy, cm] = cycleKey.split('-').map(Number);
+                        const prevMonthStart = new Date(cy, cm - 2, 24);
+                        const py = prevMonthStart.getFullYear();
+                        const pm = String(prevMonthStart.getMonth() + 1).padStart(2, '0');
+                        quickDateEl.value = `${py}-${pm}-24`;
+                    }
+                }
+
+                // Calculate Totals Per Separated Log
+                const sumByLog = (logName) => monthTxs
+                    .filter(t => t.logGroup === logName)
+                    .reduce((sum, t) => sum + Number(t.amount), 0);
+
+                const totalFixed = sumByLog('LOG - FIXED');
+                const totalVariable = sumByLog('LOG - VARIABLE');
+                const totalCar = sumByLog('LOG - CAR');
+                const totalSaving = sumByLog('LOG - SAVING');
+                const totalIncome = sumByLog('INCOME');
+
+                const totalOutflow = totalFixed + totalVariable + totalCar + totalSaving;
+                const netCashFlow = totalIncome - totalOutflow;
+
+                // Update 5 Summary Cards
+                document.getElementById('sumLogFixed').textContent = formatMoney(totalFixed);
+                document.getElementById('sumLogVariable').textContent = formatMoney(totalVariable);
+                document.getElementById('sumLogCar').textContent = formatMoney(totalCar);
+                document.getElementById('sumLogSaving').textContent = formatMoney(totalSaving);
+
+                document.getElementById('kpiIncome').textContent = formatMoney(totalIncome);
+                document.getElementById('kpiExpense').textContent = formatMoney(totalOutflow);
+                const netEl = document.getElementById('kpiNetFlow');
+                netEl.textContent = (netCashFlow >= 0 ? '' : '-') + formatMoney(Math.abs(netCashFlow));
+                netEl.className = `text-xl font-bold ${netCashFlow >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+                // Render Sub-components
+                renderTransactionsTable(monthTxs);
+                renderGroupedLogSummary(monthTxs);
+                renderSavingTargets();
+                renderWeeklyBarChart(monthTxs);
+                renderLogDonutChart(
+                    [
+                        { category: 'LOG - FIXED', amount: totalFixed },
+                        { category: 'LOG - VARIABLE', amount: totalVariable },
+                        { category: 'LOG - CAR', amount: totalCar },
+                        { category: 'LOG - SAVING', amount: totalSaving }
+                    ].filter(x => x.amount > 0),
+                    totalOutflow
+                );
+            }
+
+            // --- 4. PECAHAN TERKUMPUL SETIAP LOG & SUB-KATEGORI ---
+            function renderGroupedLogSummary(monthTxs) {
+                const container = document.getElementById('groupedLogSummaryContainer');
+                const logKeys = ['LOG - FIXED', 'LOG - VARIABLE', 'LOG - CAR', 'LOG - SAVING'];
+
+                container.innerHTML = logKeys.map(logName => {
+                    const info = LOG_STRUCTURE[logName];
+                    const logTxs = monthTxs.filter(t => t.logGroup === logName);
+                    const logTotal = logTxs.reduce((s, t) => s + Number(t.amount), 0);
+
+                    const subRows = info.categories.map(cat => {
+                        const catSum = logTxs
+                            .filter(t => t.category === cat)
+                            .reduce((s, t) => s + Number(t.amount), 0);
+                        return `
+                            <div class="flex items-center justify-between text-xs py-1">
+                                <span class="text-slate-600">${cat}</span>
+                                <span class="font-semibold ${catSum > 0 ? 'text-slate-900' : 'text-slate-300'}">${formatMoney(catSum)}</span>
+                            </div>
+                        `;
+                    }).join('');
+
+                    return `
+                        <div class="rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5">
+                            <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/80">
+                                <span class="text-xs font-bold tracking-wide text-slate-800 flex items-center gap-2">
+                                    <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${info.color}"></span>
+                                    ${logName}
+                                </span>
+                                <span class="text-xs font-bold text-slate-900">${formatMoney(logTotal)}</span>
+                            </div>
+                            <div class="divide-y divide-slate-100">
+                                ${subRows}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // --- 4B. SASARAN TABUNG / TARGET DUIT (EMERGENCY SAVING, WEDDING FUND, INVEST) ---
+            function renderSavingTargets() {
+                const container = document.getElementById('savingTargetsGrid');
+                if (!container) return;
+
+                const targetItems = [
+                    {
+                        category: 'Emergency Saving',
+                        label: 'Emergency Fund',
+                        icon: '🛡️',
+                        barColor: 'bg-purple-600',
+                        badgeClass: 'bg-purple-50 text-purple-700'
+                    },
+                    {
+                        category: 'Wedding Fund',
+                        label: 'Wedding Fund',
+                        icon: '💍',
+                        barColor: 'bg-pink-500',
+                        badgeClass: 'bg-pink-50 text-pink-700'
+                    },
+                    {
+                        category: 'Invest',
+                        label: 'Investment',
+                        icon: '📈',
+                        barColor: 'bg-indigo-600',
+                        badgeClass: 'bg-indigo-50 text-indigo-700'
+                    }
+                ];
+
+                container.innerHTML = targetItems.map(item => {
+                    // Kira jumlah terkumpul keseluruhan merentas semua rekod LOG - SAVING bagi kategori ini
+                    const collected = appState.transactions
+                        .filter(t => t.logGroup === 'LOG - SAVING' && t.category === item.category)
+                        .reduce((sum, t) => sum + Number(t.amount), 0);
+
+                    const targetVal = Number(appState.savingTargets[item.category]) || 0;
+                    const pct = targetVal > 0 ? Math.min(100, Math.round((collected / targetVal) * 100)) : 0;
+                    const remaining = Math.max(0, targetVal - collected);
+
+                    return `
+                        <div class="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 flex flex-col justify-between gap-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-base shadow-sm">${item.icon}</span>
+                                    <div>
+                                        <h4 class="text-sm font-bold text-slate-900">${item.label}</h4>
+                                        <span class="text-[11px] font-medium text-slate-400">Kategori: ${item.category}</span>
+                                    </div>
+                                </div>
+                                <span class="text-xs font-bold px-2.5 py-1 rounded-full ${item.badgeClass}">${pct}%</span>
+                            </div>
+
+                            <div>
+                                <div class="flex items-baseline justify-between text-xs mb-1.5">
+                                    <span class="font-bold text-slate-900">Saved: ${formatMoney(collected)}</span>
+                                    <span class="text-slate-500">Remaining: ${formatMoney(remaining)}</span>
+                                </div>
+                                <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                                    <div class="h-full ${item.barColor} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                                </div>
+                            </div>
+
+                            <div class="pt-2 border-t border-slate-200/70 flex items-center justify-between gap-2">
+                                <label class="text-[11px] font-semibold text-slate-500">Target (${appState.currency}):</label>
+                                <input
+                                    type="number"
+                                    min="1"
+                                    step="100"
+                                    value="${targetVal}"
+                                    onchange="updateSavingTarget('${item.category}', this.value)"
+                                    class="w-32 px-2.5 py-1 text-xs font-bold text-right rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                />
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            window.updateSavingTarget = function(category, rawVal) {
+                const num = parseFloat(rawVal);
+                if (isNaN(num) || num < 0) {
+                    showToast('Please enter a valid target amount.');
+                    renderSavingTargets();
+                    return;
+                }
+                appState.savingTargets[category] = num;
+                saveState();
+                renderSavingTargets();
+                showToast(`${category} target updated: ${formatMoney(num)}`);
+            };
+
+            // --- 5. SEPARATED LOG TRANSACTIONS LEDGER ---
+            window.selectLogTab = function(logName) {
+                appState.activeLogTab = logName;
+                document.querySelectorAll('.log-tab-btn').forEach(b => {
+                    if (b.dataset.logtab === logName) {
+                        b.classList.add('bg-white', 'text-slate-900', 'shadow-sm', 'font-semibold');
+                        b.classList.remove('text-slate-600', 'font-medium');
+                    } else {
+                        b.classList.remove('bg-white', 'text-slate-900', 'shadow-sm', 'font-semibold');
+                        b.classList.add('text-slate-600', 'font-medium');
+                    }
+                });
+                renderDashboard();
+            };
+
+            function renderTransactionsTable(monthTxs) {
+                const tbody = document.getElementById('transactionTableBody');
+                const activeTab = appState.activeLogTab || 'ALL';
+
+                let filtered = [...monthTxs].sort((a, b) => new Date(b.date) - new Date(a.date));
+                if (activeTab !== 'ALL') {
+                    filtered = filtered.filter(t => t.logGroup === activeTab);
+                }
+
+                // Update header title & subtotal for active tab
+                document.getElementById('activeLogTitle').textContent = activeTab === 'ALL' ? 'All Log Records' : activeTab;
+                const tabTotal = filtered.reduce((s, t) => s + Number(t.amount), 0);
+                document.getElementById('activeLogTotalBadge').textContent = formatMoney(tabTotal);
+
+                if (filtered.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="6" class="py-10 text-center text-slate-400 text-sm">
+                                No records in <strong>${activeTab === 'ALL' ? 'any log' : activeTab}</strong> yet. Enter your actual figures above!
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+
+                tbody.innerHTML = filtered.map(tx => {
+                    const isIncome = tx.logGroup === 'INCOME';
+                    const info = LOG_STRUCTURE[tx.logGroup] || { color: '#64748b', badgeBg: 'bg-slate-100 text-slate-700' };
+                    return `
+                        <tr class="hover:bg-slate-50/80 transition group">
+                            <td class="py-3 text-xs text-slate-500 whitespace-nowrap">${tx.date}</td>
+                            <td class="py-3 whitespace-nowrap">
+                                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-bold ${info.badgeBg}">
+                                    ${tx.logGroup}
+                                </span>
+                            </td>
+                            <td class="py-3 text-xs font-semibold text-slate-700 whitespace-nowrap">${tx.category}</td>
+                            <td class="py-3 text-xs text-slate-600">${tx.title}</td>
+                            <td class="py-3 text-right font-semibold whitespace-nowrap ${isIncome ? 'text-emerald-600' : 'text-slate-900'}">
+                                ${isIncome ? '+' : '-'}${formatMoney(tx.amount)}
+                            </td>
+                            <td class="py-3 text-right">
+                                <button onclick="deleteTransaction(${tx.id})" title="Delete record" class="p-1 text-slate-300 hover:text-rose-500 rounded-lg transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                    </svg>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            window.deleteTransaction = function(id) {
+                appState.transactions = appState.transactions.filter(t => t.id !== id);
+                saveState();
+                renderDashboard();
+                showToast('Record deleted');
+            };
+
+            // --- 6. D3 VISUALIZATION: WEEKLY INFLOW VS OUTFLOW BAR CHART (KITARAN 24HB) ---
+            function renderWeeklyBarChart(monthTxs) {
+                const container = document.getElementById('weeklyFlowChart');
+                container.innerHTML = '';
+
+                const [cy, cm] = appState.selectedMonth.split('-').map(Number);
+                const prevMonthDate = new Date(cy, cm - 2, 1);
+                const currMonthDate = new Date(cy, cm - 1, 1);
+                const prevShort = prevMonthDate.toLocaleDateString('en-GB', { month: 'short' });
+                const currShort = currMonthDate.toLocaleDateString('en-GB', { month: 'short' });
+
+                const subtitleEl = document.getElementById('weeklyCycleSubtitle');
+                if (subtitleEl) {
+                    subtitleEl.textContent = `Pay cycle 24 ${prevShort} to 23 ${currShort} ${cy} (Inflow vs. Outflow)`;
+                }
+
+                // Pecahan 4 minggu bermula 24hb
+                const weeks = [
+                    { week: `W1 (24-31 ${prevShort})`, income: 0, expense: 0 },
+                    { week: `W2 (1-7 ${currShort})`, income: 0, expense: 0 },
+                    { week: `W3 (8-15 ${currShort})`, income: 0, expense: 0 },
+                    { week: `W4 (16-23 ${currShort})`, income: 0, expense: 0 }
+                ];
+
+                monthTxs.forEach(tx => {
+                    const day = parseInt(tx.date.split('-')[2], 10) || 1;
+                    // 24hb-31hb = Minggu 1; 1-7 = Minggu 2; 8-15 = Minggu 3; 16-23 = Minggu 4
+                    const idx = day >= 24 ? 0 : day <= 7 ? 1 : day <= 15 ? 2 : 3;
+                    if (tx.logGroup === 'INCOME') weeks[idx].income += tx.amount;
+                    else weeks[idx].expense += tx.amount;
+                });
+
+                const margin = { top: 16, right: 16, bottom: 28, left: 48 };
+                const width = container.clientWidth - margin.left - margin.right;
+                const height = container.clientHeight - margin.top - margin.bottom;
+
+                if (width <= 0 || height <= 0) return;
+
+                const svg = d3.select(container)
+                    .append('svg')
+                    .attr('width', width + margin.left + margin.right)
+                    .attr('height', height + margin.top + margin.bottom)
+                    .append('g')
+                    .attr('transform', `translate(${margin.left},${margin.top})`);
+
+                const x0 = d3.scaleBand()
+                    .domain(weeks.map(d => d.week))
+                    .rangeRound([0, width])
+                    .paddingInner(0.28);
+
+                const x1 = d3.scaleBand()
+                    .domain(['income', 'expense'])
+                    .rangeRound([0, x0.bandwidth()])
+                    .padding(0.12);
+
+                const maxVal = d3.max(weeks, d => Math.max(d.income, d.expense)) || 1000;
+                const y = d3.scaleLinear()
+                    .domain([0, maxVal * 1.15])
+                    .nice()
+                    .rangeRound([height, 0]);
+
+                svg.append('g')
+                    .attr('class', 'grid')
+                    .call(d3.axisLeft(y).ticks(4).tickSize(-width).tickFormat(''))
+                    .selectAll('line')
+                    .attr('stroke', '#f1f5f9');
+                svg.select('.grid .domain').remove();
+
+                svg.append('g')
+                    .attr('transform', `translate(0,${height})`)
+                    .call(d3.axisBottom(x0).tickSize(0))
+                    .selectAll('text')
+                    .attr('dy', '1em')
+                    .style('fill', '#64748b')
+                    .style('font-size', '11px')
+                    .style('font-weight', '500');
+                svg.selectAll('.domain').attr('stroke', '#e2e8f0');
+
+                svg.append('g')
+                    .call(d3.axisLeft(y).ticks(4).tickFormat(d => d >= 1000 ? `${(d/1000).toFixed(1)}k` : d))
+                    .selectAll('text')
+                    .style('fill', '#94a3b8')
+                    .style('font-size', '11px');
+                svg.selectAll('.tick line').remove();
+
+                const weekGroups = svg.selectAll('.week-group')
+                    .data(weeks)
+                    .enter().append('g')
+                    .attr('transform', d => `translate(${x0(d.week)},0)`);
+
+                weekGroups.selectAll('rect')
+                    .data(d => [
+                        { key: 'income', value: d.income, color: '#10b981' },
+                        { key: 'expense', value: d.expense, color: '#f43f5e' }
+                    ])
+                    .enter().append('rect')
+                    .attr('x', d => x1(d.key))
+                    .attr('y', d => y(d.value))
+                    .attr('width', x1.bandwidth())
+                    .attr('height', d => Math.max(0, height - y(d.value)))
+                    .attr('rx', 6)
+                    .attr('fill', d => d.color);
+            }
+
+            // --- 7. D3 VISUALIZATION: LOG GROUP DONUT CHART ---
+            function renderLogDonutChart(grouped, totalOutflow) {
+                const chartEl = document.getElementById('categoryDonutChart');
+                const legendEl = document.getElementById('categoryLegend');
+                chartEl.innerHTML = '';
+                legendEl.innerHTML = '';
+
+                if (grouped.length === 0) {
+                    chartEl.innerHTML = `<div class="text-xs text-slate-400 text-center">No records yet</div>`;
+                    return;
+                }
+
+                const size = 176;
+                const radius = size / 2;
+                const svg = d3.select(chartEl)
+                    .append('svg')
+                    .attr('width', size)
+                    .attr('height', size)
+                    .append('g')
+                    .attr('transform', `translate(${radius},${radius})`);
+
+                const pie = d3.pie()
+                    .value(d => d.amount)
+                    .sort(null)
+                    .padAngle(0.03);
+
+                const arc = d3.arc()
+                    .innerRadius(radius * 0.62)
+                    .outerRadius(radius * 0.95)
+                    .cornerRadius(5);
+
+                svg.selectAll('path')
+                    .data(pie(grouped))
+                    .enter()
+                    .append('path')
+                    .attr('d', arc)
+                    .attr('fill', d => LOG_STRUCTURE[d.data.category]?.color || '#64748b');
+
+                // Center total label
+                svg.append('text')
+                    .attr('text-anchor', 'middle')
+                    .attr('dy', '-0.2em')
+                    .style('font-size', '10px')
+                    .style('fill', '#94a3b8')
+                    .style('font-weight', '600')
+                    .text('TOTAL LOGS');
+
+                svg.append('text')
+                    .attr('text-anchor', 'middle')
+                    .attr('dy', '1.1em')
+                    .style('font-size', '13px')
+                    .style('fill', '#0f172a')
+                    .style('font-weight', '700')
+                    .text(`${appState.currency} ${Math.round(totalOutflow).toLocaleString()}`);
+
+                // Legend items
+                grouped.forEach(item => {
+                    const pct = totalOutflow > 0 ? Math.round((item.amount / totalOutflow) * 100) : 0;
+                    const color = LOG_STRUCTURE[item.category]?.color || '#64748b';
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between gap-2';
+                    row.innerHTML = `
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background-color: ${color}"></span>
+                            <span class="text-slate-700 font-semibold text-xs truncate">${item.category}</span>
+                        </div>
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <span class="font-bold text-slate-900 text-xs">${formatMoney(item.amount)}</span>
+                            <span class="text-[11px] font-medium text-slate-400 w-9 text-right">${pct}%</span>
+                        </div>
+                    `;
+                    legendEl.appendChild(row);
+                });
+            }
+
+            // --- 8. EXCEL (.XLSX) IMPORT & MULTI-SHEET EXPORT ---
+            function normalizeLogAndCategory(sheetName, rawCat) {
+                const upperSheet = String(sheetName || '').toUpperCase();
+                const cleanCat = String(rawCat || '').trim();
+
+                let logGroup = 'LOG - VARIABLE';
+                if (upperSheet.includes('FIXED')) logGroup = 'LOG - FIXED';
+                else if (upperSheet.includes('CAR')) logGroup = 'LOG - CAR';
+                else if (upperSheet.includes('SAVING')) logGroup = 'LOG - SAVING';
+                else if (upperSheet.includes('INCOME') || upperSheet.includes('SALARY')) logGroup = 'INCOME';
+                else if (upperSheet.includes('VARIABLE')) logGroup = 'LOG - VARIABLE';
+
+                for (const [grp, info] of Object.entries(LOG_STRUCTURE)) {
+                    const match = info.categories.find(c => c.toLowerCase() === cleanCat.toLowerCase());
+                    if (match) {
+                        logGroup = grp;
+                        return { logGroup, category: match };
+                    }
+                }
+
+                const defaultCat = LOG_STRUCTURE[logGroup].categories[0];
+                return { logGroup, category: cleanCat || defaultCat };
+            }
+
+            document.getElementById('excelUpload')?.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    try {
+                        const data = new Uint8Array(evt.target.result);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        let importedCount = 0;
+
+                        workbook.SheetNames.forEach(sheetName => {
+                            const worksheet = workbook.Sheets[sheetName];
+                            const rows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+
+                            rows.forEach((row, index) => {
+                                const keys = Object.keys(row);
+                                const amountKey = keys.find(k => /amount|total|jumlah|rm|value|cost|price|debit|credit/i.test(k));
+                                const titleKey = keys.find(k => /desc|item|title|catatan|note|detail|particular/i.test(k));
+                                const catKey = keys.find(k => /cat|kategori|type|jenis|sub/i.test(k));
+                                const dateKey = keys.find(k => /date|tarikh|day|masa/i.test(k));
+
+                                const rawAmount = amountKey ? row[amountKey] : null;
+                                const amountVal = parseFloat(String(rawAmount).replace(/[^0-9.-]+/g, ''));
+                                if (!amountVal || isNaN(amountVal) || amountVal === 0) return;
+
+                                let dateStr = new Date().toISOString().split('T')[0];
+                                if (dateKey && row[dateKey]) {
+                                    const rawDate = row[dateKey];
+                                    if (typeof rawDate === 'number') {
+                                        const parsed = XLSX.SSF.parse_date_code(rawDate);
+                                        if (parsed) {
+                                            dateStr = `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
+                                        }
+                                    } else {
+                                        const d = new Date(rawDate);
+                                        if (!isNaN(d.getTime())) dateStr = d.toISOString().split('T')[0];
+                                    }
+                                }
+
+                                const rawCat = catKey ? row[catKey] : '';
+                                const { logGroup, category } = normalizeLogAndCategory(sheetName, rawCat);
+                                const title = (titleKey && row[titleKey]) ? row[titleKey] : category;
+                                const monthKey = getPayCycleKey(dateStr);
+                                ensureMonthOption(monthKey);
+
+                                appState.transactions.push({
+                                    id: Date.now() + importedCount + index,
+                                    month: monthKey,
+                                    date: dateStr,
+                                    logGroup,
+                                    category,
+                                    title: String(title),
+                                    amount: Math.abs(amountVal)
+                                });
+                                importedCount++;
+                            });
+                        });
+
+                        saveState();
+                        renderDashboard();
+                        showToast(`Imported ${importedCount} records from ${file.name}`);
+                    } catch (err) {
+                        console.error(err);
+                        showToast('Unable to read the Excel file.');
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+                e.target.value = '';
+            });
+
+            // Export separated sheets into .xlsx (1 sheet per Log + Ringkasan)
+            document.getElementById('exportExcelBtn')?.addEventListener('click', () => {
+                const cycleKey = appState.selectedMonth;
+                const monthTxs = appState.transactions.filter(t => getPayCycleKey(t.date) === cycleKey);
+                if (monthTxs.length === 0) {
+                    showToast('No records in this pay cycle to export.');
+                    return;
+                }
+
+                const workbook = XLSX.utils.book_new();
+                Object.keys(LOG_STRUCTURE).forEach(logName => {
+                    const sheetRows = monthTxs
+                        .filter(t => t.logGroup === logName)
+                        .map(t => ({
+                            Date: t.date,
+                            Log: t.logGroup,
+                            Category: t.category,
+                            Notes: t.title,
+                            Amount: t.amount
+                        }));
+                    const ws = XLSX.utils.json_to_sheet(sheetRows.length ? sheetRows : [{ Date: '', Log: logName, Category: '', Notes: 'No records', Amount: 0 }]);
+                    XLSX.utils.book_append_sheet(workbook, ws, logName);
+                });
+
+                XLSX.writeFile(workbook, `Money_Management_System_Cycle_${cycleKey}.xlsx`);
+                showToast(`Exported Money_Management_System_Cycle_${cycleKey}.xlsx`);
+            });
+
+            // --- 9. QUICK ENTRY & EVENT LISTENERS ---
+            function ensureMonthOption(monthKey) {
+                const monthSelect = document.getElementById('monthSelector');
+                if (!monthSelect) return;
+                if (![...monthSelect.options].some(o => o.value === monthKey)) {
+                    const opt = document.createElement('option');
+                    opt.value = monthKey;
+                    opt.textContent = `Cycle (${getMonthLabel(monthKey)})`;
+                    monthSelect.appendChild(opt);
+                }
+            }
+
+            window.applyQuickPreset = function(logGroup, category, defaultNote) {
+                document.getElementById('quickLogGroup').value = logGroup;
+                populateCategoryDropdown('quickLogGroup', 'quickCategory');
+                document.getElementById('quickCategory').value = category;
+                document.getElementById('quickTitle').value = defaultNote;
+                document.getElementById('quickAmount').focus();
+            };
+
+            document.getElementById('quickLogGroup')?.addEventListener('change', () => {
+                populateCategoryDropdown('quickLogGroup', 'quickCategory');
+            });
+
+            document.getElementById('quickEntryForm')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const logGroup = document.getElementById('quickLogGroup').value;
+                const category = document.getElementById('quickCategory').value;
+                const titleEl = document.getElementById('quickTitle');
+                const title = titleEl.value.trim();
+                const amount = parseFloat(document.getElementById('quickAmount').value);
+                const date = document.getElementById('quickDate').value;
+
+                if (!title || isNaN(amount) || amount <= 0 || !date) return;
+
+                const monthKey = getPayCycleKey(date);
+                ensureMonthOption(monthKey);
+                appState.selectedMonth = monthKey;
+                const monthSel = document.getElementById('monthSelector');
+                if (monthSel) monthSel.value = monthKey;
+
+                appState.transactions.push({
+                    id: Date.now(),
+                    month: monthKey,
+                    date,
+                    logGroup,
+                    category,
+                    title,
+                    amount
+                });
+
+                saveState();
+                renderDashboard();
+
+                titleEl.value = '';
+                document.getElementById('quickAmount').value = '';
+                titleEl.focus();
+                showToast(`Saved to ${logGroup} (${category}): ${formatMoney(amount)}`);
+            });
+
+            const monthSelectorEl = document.getElementById('monthSelector');
+            if (monthSelectorEl) {
+                monthSelectorEl.value = appState.selectedMonth;
+                monthSelectorEl.addEventListener('change', (e) => {
+                    appState.selectedMonth = e.target.value;
+                    saveState();
+                    renderDashboard();
+                });
+            }
+
+            const currencySelectorEl = document.getElementById('currencySelector');
+            if (currencySelectorEl) {
+                currencySelectorEl.value = appState.currency;
+                currencySelectorEl.addEventListener('change', (e) => {
+                    appState.currency = e.target.value;
+                    saveState();
+                    renderDashboard();
+                });
+            }
+
+            // Separated Log Sheet Tabs
+            document.querySelectorAll('.log-tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectLogTab(btn.dataset.logtab);
+                });
+            });
+
+            // Detailed Modal Controls
+            const txModal = document.getElementById('transactionModal');
+            document.getElementById('openModalBtn')?.addEventListener('click', () => {
+                const quickDateVal = document.getElementById('quickDate')?.value;
+                document.getElementById('txDate').value = quickDateVal || `${appState.selectedMonth}-15`;
+                populateCategoryDropdown('txLogGroup', 'txCategory');
+                txModal?.classList.remove('hidden');
+                txModal?.classList.add('flex');
+            });
+
+            document.getElementById('txLogGroup')?.addEventListener('change', () => {
+                populateCategoryDropdown('txLogGroup', 'txCategory');
+            });
+
+            const closeTxModal = () => {
+                txModal?.classList.add('hidden');
+                txModal?.classList.remove('flex');
+            };
+            document.getElementById('closeModalBtn')?.addEventListener('click', closeTxModal);
+            document.getElementById('cancelModalBtn')?.addEventListener('click', closeTxModal);
+
+            document.getElementById('transactionForm')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const logGroup = document.getElementById('txLogGroup').value;
+                const category = document.getElementById('txCategory').value;
+                const title = document.getElementById('txTitle').value.trim();
+                const amount = parseFloat(document.getElementById('txAmount').value);
+                const date = document.getElementById('txDate').value;
+
+                if (!title || isNaN(amount) || amount <= 0 || !date) return;
+
+                const monthKey = getPayCycleKey(date);
+                ensureMonthOption(monthKey);
+                appState.selectedMonth = monthKey;
+                const monthSel = document.getElementById('monthSelector');
+                if (monthSel) monthSel.value = monthKey;
+
+                appState.transactions.push({
+                    id: Date.now(),
+                    month: monthKey,
+                    date,
+                    logGroup,
+                    category,
+                    title,
+                    amount
+                });
+
+                saveState();
+                renderDashboard();
+                e.target.reset();
+                closeTxModal();
+                showToast(`Record added to ${logGroup}`);
+            });
+
+            // Reset / Clear All Data Modal Controls
+            const resetModal = document.getElementById('resetModal');
+            document.getElementById('clearAllBtn')?.addEventListener('click', () => {
+                resetModal?.classList.remove('hidden');
+                resetModal?.classList.add('flex');
+            });
+            document.getElementById('cancelResetBtn')?.addEventListener('click', () => {
+                resetModal?.classList.add('hidden');
+                resetModal?.classList.remove('flex');
+            });
+            document.getElementById('confirmResetBtn')?.addEventListener('click', () => {
+                appState.transactions = [];
+                saveState();
+                renderDashboard();
+                resetModal?.classList.add('hidden');
+                resetModal?.classList.remove('flex');
+                showToast('All records have been cleared!');
+            });
+
+            window.addEventListener('resize', () => {
+                renderDashboard();
+            });
+
+            // Initial Boot
+            populateCategoryDropdown('quickLogGroup', 'quickCategory');
+            renderDashboard();
+        </script>
+    </body>
+</html>
